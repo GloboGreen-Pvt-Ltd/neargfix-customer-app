@@ -18,6 +18,7 @@ import { haversineKm, verifiedCoords, PICKUP_MAX_KM } from '../../../utils/picku
 import { resolveDeviceImageSource } from '../../../utils/images';
 import { rf } from '../../../utils/responsive';
 import { StaticTabBar } from '../../../navigation/CustomTabBar';
+import { availableOf } from '../../../utils/stock';
 
 /**
  * Place Order — the step between Product Details / My Cart and Order Placed.
@@ -144,10 +145,7 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
 
   const cur = (it) => fresh[it.product?.id || it.productId] || it.product || {};
   const priceOf = (it) => Number(cur(it).price) || 0;
-  const stockOf = (it) => {
-    const p = cur(it);
-    return p.quantity == null ? null : Math.max(0, Number(p.quantity) - Number(p.soldQuantity || 0));
-  };
+  const stockOf = (it) => availableOf(cur(it));
   const canHome = items.length > 0 && items.every((it) => fulfilmentOf(cur(it)).home);
   // The server accepts VISIT_SHOP for any active listing, so Visit Shop is the fallback when home delivery isn't offered.
   const canShop = items.length > 0 && (items.every((it) => fulfilmentOf(cur(it)).shop) || !canHome);
@@ -179,7 +177,7 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
       todo.forEach((it, i) => {
         const p = live[i];
         const name = p?.title || it.product?.title || 'This product';
-        const left = p?.quantity == null ? null : Number(p.quantity) - Number(p.soldQuantity || 0);
+        const left = availableOf(p);
         if (!p || (p.status && p.status !== 'ACTIVE') || !p.shopId || (left != null && left < (it.quantity || 1))) stop('Not available', `${name} is no longer available.`);
         if (!(Number(p.price) > 0)) stop('Price on request', `${name} has no fixed price. Contact the shop.`);
         if (Number(p.price) !== priceOf(it)) stop('Price updated', `${name} is now ${inr(p.price)}. Review and place again.`);

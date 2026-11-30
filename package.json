@@ -10,7 +10,7 @@
     "ios": "expo run:ios --port 8100",
     "web": "expo start --web --port 8100",
     "expo:fix": "npx expo install --fix",
-    "test": "node --test __tests__/pickupDistance.test.js __tests__/pinGeocode.test.js __tests__/bookingPhotos.test.js"
+    "test": "node --test __tests__/pickupDistance.test.js __tests__/pinGeocode.test.js __tests__/bookingPhotos.test.js __tests__/stock.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

@@ -13,6 +13,7 @@ import { rf } from '../../../utils/responsive';
 import { StaticTabBar } from '../../../navigation/CustomTabBar';
 import { BRAND } from '../../../theme/brand';
 import BuyNowSheet from './BuyNowSheet';
+import { availableOf } from '../../../utils/stock';
 
 // Brand palette (035C6C · 111111 · F3F4F6 · F3F4F6 · FAA700 · F32C26).
 const GREEN_TEXT = '#035C6C'; // #035C6C shaded for text on white
@@ -254,7 +255,7 @@ export default function BuyProductDetailsScreen({ route, navigation }) {
     { icon: 'color-palette-outline', label: 'Color', value: p.color },
     { icon: 'cellular-outline', label: 'Network', value: p.network },
     { icon: 'shield-checkmark-outline', label: 'Condition', value: p.conditionLabel },
-    { icon: 'layers-outline', label: 'Stock', value: p.quantity == null ? null : (Number(p.quantity) - Number(p.soldQuantity || 0) > 0 ? `${Number(p.quantity) - Number(p.soldQuantity || 0)} available` : 'Out of stock') },
+    { icon: 'layers-outline', label: 'Stock', value: availableOf(p) == null ? null : (availableOf(p) > 0 ? `${availableOf(p)} available` : 'Out of stock') },
     { icon: 'bicycle-outline', label: 'Delivery', value: (() => { const f = fulfilmentOf(p); return [f.home && 'Home delivery', f.shop && 'Visit shop'].filter(Boolean).join(' · ') || null; })() },
   ].filter((d) => d.value);
   const BENEFITS = [
