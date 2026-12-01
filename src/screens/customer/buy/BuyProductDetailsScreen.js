@@ -461,7 +461,7 @@ export default function BuyProductDetailsScreen({ route, navigation }) {
             {buying ? <ActivityIndicator color="#FFFFFF" /> : (
               <>
                 <Ionicons name="flash" size={17} color="#FFFFFF" />
-                <Text style={{ marginLeft: 6, fontSize: rf(14), fontWeight: '800', color: '#FFFFFF' }}>Buy Now</Text>
+                <Text style={{ marginLeft: 6, fontSize: rf(14), fontWeight: '800', color: '#FFFFFF' }}>I Need This Product</Text>
               </>
             )}
           </Pressable>

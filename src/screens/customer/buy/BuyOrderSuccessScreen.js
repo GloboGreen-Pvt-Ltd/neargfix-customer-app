@@ -75,10 +75,10 @@ export default function BuyOrderSuccessScreen({ navigation, route }) {
         <View style={{ alignItems: 'center', marginTop: 8, marginBottom: 14 }}>
           <OrderCelebration celebrate={celebrate} onPlayed={() => navigation.setParams({ celebrate: false })} />
           <Text style={{ fontSize: rf(20), fontWeight: '900', color: INK, marginTop: 6 }}>
-            {closed ? (BUY_STATUS_LABEL[s] || 'Order Update') : 'Order Confirmed'}
+            {closed ? (BUY_STATUS_LABEL[s] || 'Order Update') : 'Purchase Request Submitted'}
           </Text>
           <Text style={{ fontSize: rf(12.5), color: MUTED, textAlign: 'center', marginTop: 4, lineHeight: rf(18), paddingHorizontal: 12 }}>
-            {`Your order has been placed${shop ? ` with ${shop}` : ''}. Track its progress below.`}
+            {`Your purchase request has been sent${shop ? ` to ${shop}` : ''}. Track its progress below.`}
           </Text>
         </View>
 

@@ -147,7 +147,7 @@ function DealCard({ product, width, onPress, onAdd, onBuy, adding }) {
         </Pressable>
         <Pressable onPress={onBuy} disabled={adding} accessibilityRole="button" accessibilityLabel="Buy now" className="active:opacity-80"
           style={{ flex: 1, height: 32, borderRadius: 8, backgroundColor: YELLOW, alignItems: 'center', justifyContent: 'center', opacity: adding ? 0.5 : 1 }}>
-          <Text numberOfLines={1} style={{ fontSize: rf(10.5), fontWeight: '800', color: INK }}>Buy Now</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: rf(10.5), fontWeight: '800', color: INK }}>I Need This Product</Text>
         </Pressable>
       </View>
     </View>

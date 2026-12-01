@@ -37,7 +37,7 @@ export default function BuyFulfillmentScreen({ navigation, route }) {
 
   const options = [
     { key: 'HOME_DELIVERY', icon: 'home', title: 'Home Delivery', sub: 'Get it at your address\n(Estimated: 1–2 days)', ok: canHome },
-    { key: 'VISIT_SHOP', icon: 'storefront-outline', title: 'Visit Shop & Buy', sub: 'Buy directly at the shop', ok: canShop },
+    { key: 'VISIT_SHOP', icon: 'storefront-outline', title: 'I Will Collect from Shop', sub: 'Pay and collect at the shop', ok: canShop },
   ];
 
   return (

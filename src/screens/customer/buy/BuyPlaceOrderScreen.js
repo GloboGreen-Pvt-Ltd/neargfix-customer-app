@@ -338,7 +338,7 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
         >
           <Ionicons name={chosen === 'VISIT_SHOP' ? 'radio-button-on' : 'radio-button-off'} size={22} color={chosen === 'VISIT_SHOP' ? GREEN : MUTED} />
           <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
-            <Text style={styles.optTitle}>Visit Shop & Buy</Text>
+            <Text style={styles.optTitle}>I Will Collect from Shop</Text>
             {shopList.length ? shopList.map((s) => (
               <Text key={s.id} style={styles.sub} numberOfLines={2}>
                 {s.name || items[0]?.product?.shopName || 'Seller shop'}

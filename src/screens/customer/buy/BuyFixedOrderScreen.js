@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { confirm, notify } from '../../../components/confirm';
-import { BUY_STATUS_LABEL, CANCELLABLE, OTP_STATUSES, cancelBuyOrder, getBuyOrder } from '../../../api/buyOrders';
+import { CANCELLABLE, OTP_STATUSES, buyStatusLabel, cancelBuyOrder, getBuyOrder } from '../../../api/buyOrders';
 import { resolveDeviceImageSource } from '../../../utils/images';
 import { rf } from '../../../utils/responsive';
 import { buildReceiptHtml, loadReceiptData, viewReceipt, shareReceipt, downloadReceipt } from './buyReceipt';
@@ -117,7 +117,7 @@ export default function BuyFixedOrderScreen({ route }) {
         <View style={{ height: 84, width: 84, borderRadius: 42, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
           <Ionicons name="checkmark" size={52} color="#FFFFFF" />
         </View>
-        <Text style={[styles.title, { fontSize: rf(20), marginTop: 14 }]}>{home ? 'Order Delivered!' : 'Order Completed!'}</Text>
+        <Text style={[styles.title, { fontSize: rf(20), marginTop: 14 }]}>{home ? 'Order Delivered!' : 'Device Collected Successfully'}</Text>
         <Text style={[styles.sub, { textAlign: 'center' }]}>{when(o.updatedAt)}</Text>
         <View style={[styles.card, styles.row, { alignSelf: 'stretch', marginTop: 18 }]}>
           <View style={styles.thumb}>
@@ -200,7 +200,7 @@ export default function BuyFixedOrderScreen({ route }) {
             <KV k="Placed on" v={when(o.createdAt)} />
             <KV k="Shop" v={shopName} />
             {shopAddr ? <KV k="Shop Address" v={shopAddr} /> : null}
-            <KV k="Fulfilment" v={home ? 'Home delivery' : 'Visit shop & buy'} />
+            <KV k="Fulfilment" v={home ? 'Home delivery' : 'I Will Collect from Shop'} />
             {home ? <KV k="Deliver to" v={o.deliveryAddress} /> : null}
             <KV k="Payment" v={payMethod} />
             {o.customerName || o.customerPhone ? <KV k="Contact" v={[o.customerName, o.customerPhone].filter(Boolean).join(' · ')} /> : null}
@@ -229,7 +229,7 @@ export default function BuyFixedOrderScreen({ route }) {
             <View key={`${e.status}-${i}`} style={[styles.row, { alignItems: 'flex-start', paddingVertical: 4 }]}>
               <Ionicons name="ellipse" size={7} color={TEAL} style={{ marginTop: 7, marginRight: 8 }} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: rf(12.5), fontWeight: '700', color: INK }}>{BUY_STATUS_LABEL[e.status] || e.status}</Text>
+                <Text style={{ fontSize: rf(12.5), fontWeight: '700', color: INK }}>{buyStatusLabel(e.status, o.fulfilmentType)}</Text>
                 {e.note ? <Text style={styles.sub}>{e.note}</Text> : null}
               </View>
               {e.at ? <Text style={[styles.sub, { marginLeft: 8 }]}>{when(e.at)}</Text> : null}

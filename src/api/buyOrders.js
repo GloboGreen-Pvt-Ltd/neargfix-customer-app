@@ -3,6 +3,20 @@ import { marketplaceApi } from './client';
 // Fixed-price Buy orders (marketplace-service /customer/buy-orders). The server
 // prices the order, reserves stock and is idempotent per idempotencyKey.
 
+/**
+ * Customer-facing wording (UI only — the status enums are unchanged). Visit Shop reads as a purchase
+ * request collected at the shop; "Device Collected Successfully" only once the order is DELIVERED /
+ * COMPLETED (the shop's handover). Home delivery keeps its delivery wording.
+ */
+export function buyStatusLabel(status, fulfilmentType) {
+  const s = String(status || '').toUpperCase();
+  const visit = String(fulfilmentType || '').toUpperCase() !== 'HOME_DELIVERY';
+  if (s === 'PLACED') return 'Purchase Request Submitted';
+  if (visit && s === 'CONFIRMED') return 'Ready for Shop Collection';
+  if (visit && (s === 'DELIVERED' || s === 'COMPLETED')) return 'Device Collected Successfully';
+  return BUY_STATUS_LABEL[s] || s;
+}
+
 export const BUY_STATUS_LABEL = {
   PLACED: 'Order placed',
   CONFIRMED: 'Confirmed by shop',
