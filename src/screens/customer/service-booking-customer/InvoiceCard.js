@@ -2,16 +2,15 @@
 // View  → the customer invoice screen (InvoiceReceipt).
 // Download → a PDF built on the phone from the same ticket data (expo-print),
 //            then saved / shared (expo-sharing). Web prints / saves as PDF.
-import React, { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Download, Eye, ReceiptText } from 'lucide-react-native';
 import { Card } from '../../../components/rnr';
 import { notify } from '../../../components/confirm';
 import DeliveryInvoiceReportScreen from '../../owner/AllBooking/DeliveryInvoiceReportScreen';
 import { shopNumber } from '../../../utils/shopNumber';
 import { rf } from '../../../utils/responsive';
+import { ticketApi } from '../../../api/client';
 
 const TEAL = '#035C6C';
 const ORANGE = '#F09406';
@@ -27,32 +26,20 @@ export function invoiceAvailable(ticket, booking) {
   return (booking?.events || []).some((e) => INVOICE_STATES.has(st(e?.status)));
 }
 
-const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function invoiceHtml({ ticket: t, items, total, number }) {
-  const when = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const rows = (items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it?.label || it?.name || 'Service')}</td><td class="r">${inr(it?.amount)}</td></tr>`).join('')
-    || `<tr><td>1</td><td>${esc(t?.repairServicesSummary || t?.issueDescription || 'Repair service')}</td><td class="r">${inr(total)}</td></tr>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-    body{font-family:Arial,Helvetica,sans-serif;color:#111;padding:24px}
-    h1{color:${TEAL};margin:0 0 4px;font-size:22px} .muted{color:#6B7280;font-size:12px}
-    table{width:100%;border-collapse:collapse;margin-top:16px} th,td{border-bottom:1px solid #E5E7EB;padding:8px;font-size:13px;text-align:left}
-    th{background:#E5F3F5;color:${TEAL}} .r{text-align:right} .tot td{font-weight:bold;font-size:14px;border-top:2px solid ${TEAL}}
-    .box{border:1px solid #E5E7EB;border-radius:10px;padding:12px;margin-top:12px;font-size:13px}
-  </style></head><body>
-    <h1>Invoice</h1>
-    <div class="muted">Booking #${esc(number || '')} · Generated ${esc(when)}</div>
-    <div class="box"><b>Device:</b> ${esc(t?.deviceDisplayName || '-')}<br/><b>Complaint:</b> ${esc(t?.issueDescription || '-')}</div>
-    <table><thead><tr><th>#</th><th>Service</th><th class="r">Amount</th></tr></thead>
-      <tbody>${rows}<tr class="tot"><td></td><td>${t?.finalPrice != null ? 'Final Total' : 'Estimated Total'}</td><td class="r">${inr(total)}</td></tr></tbody></table>
-    <p class="muted" style="margin-top:24px">Thank you for choosing NearGFix.</p>
-  </body></html>`;
-}
-
 export default function InvoiceCard({ ticket, booking, items, total, navigation }) {
   const [busy, setBusy] = useState(false);
-  const ready = invoiceAvailable(ticket, booking);
+  // Only the shop's own invoice (GET /tickets/{id}/invoice) — the card stays hidden until the service is
+  // done AND the Partner has generated it. The Customer App never creates or builds an invoice itself.
+  const [invoice, setInvoice] = useState(null);
+  const ticketKey = ticket?.id;
+  const done = invoiceAvailable(ticket, booking);
+  useEffect(() => {
+    let live = true;
+    if (!ticketKey || !done) { setInvoice(null); return undefined; }
+    ticketApi.get(`/tickets/${ticketKey}/invoice`).then((inv) => { if (live) setInvoice(inv?.invoiceNo || inv?.id ? inv : null); }).catch(() => { if (live) setInvoice(null); });
+    return () => { live = false; };
+  }, [ticketKey, done]);
+  const ready = done && !!invoice;
   const number = shopNumber(booking?.bookingNumber || ticket?.bookingNumber);
   const bookingId = booking?.id;
 
@@ -67,22 +54,13 @@ export default function InvoiceCard({ ticket, booking, items, total, navigation 
   // instance of the invoice screen; afterwards "Preview" opens it.
   const [hidden, setHidden] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
-  const onDownload = async () => {
-    if (ticketId) { setBusy(true); setHidden(true); return; }
+  // The shop's invoice PDF only (built by the invoice screen from the stored invoice) — never a local one.
+  const onDownload = () => {
+    if (!ticketId || busy) return;
     setBusy(true);
-    try {
-      const html = invoiceHtml({ ticket, items, total, number });
-      if (Platform.OS === 'web') { await Print.printAsync({ html }); return; }
-      const { uri } = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${number || ''}`.trim(), UTI: 'com.adobe.pdf' });
-      } else {
-        notify('Invoice saved', uri);
-      }
-    } catch (e) {
-      notify("Couldn't download invoice", e?.message || 'Try again');
-    } finally { setBusy(false); }
+    setHidden(true);
   };
+  if (!ready) return null;
 
   const Btn = ({ icon: I, label, onPress, solid }) => (
     <Pressable
@@ -107,11 +85,11 @@ export default function InvoiceCard({ ticket, booking, items, total, navigation 
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: rf(15), fontWeight: '800', color: INK }}>Invoice</Text>
           <Text style={{ fontSize: rf(11.5), color: MUTED, marginTop: 1 }}>
-            {ready ? `Booking #${String(number || '').replace(/^#/, '')}` : 'Available once the shop generates the invoice'}
+            {`Invoice #${String(invoice?.invoiceNo || number || '').replace(/^#/, '')}`}
           </Text>
         </View>
-        <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: ready ? '#E5F3F5' : '#F3F4F6' }}>
-          <Text style={{ fontSize: rf(11), fontWeight: '700', color: ready ? TEAL : MUTED }}>{ready ? 'Ready' : 'Pending'}</Text>
+        <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: '#E5F3F5' }}>
+          <Text style={{ fontSize: rf(11), fontWeight: '700', color: TEAL }}>Ready</Text>
         </View>
       </View>
       <View style={{ height: 1, backgroundColor: LINE, marginVertical: 12 }} />

@@ -2,11 +2,13 @@
 // page). Reuses the Quotations Received data + rules (useSellOrder, quoteState,
 // bestQuoteId) — real backend quotes only. Tap a card → Quote Details (accept /
 // call / chat / price revision stay there); accepted quote → Track Sell Order.
-import React, { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
-import { ChevronDown, ChevronRight, ChevronUp, Clock, Crown, MapPin, MessageCircle, Phone, Store, Tag, Truck } from 'lucide-react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { Check, ChevronDown, ChevronRight, ChevronUp, Clock, Crown, MapPin, MessageCircle, PencilLine, Phone, Store, Truck, X } from 'lucide-react-native';
 import { rf } from '../../../utils/responsive';
-import { useSellOrder, money, quoteState, bestQuoteId, ago } from './useSellOrder';
+import { useSellOrder, money, quoteState, bestQuoteId, ago, fmtDateTime, quoteFulfilment, FULFILMENT_LABEL, orderLocked } from './useSellOrder';
+import { chooseSellQuotation, rejectSellQuotation, requestSellQuoteRevision } from '../../../api/orders';
+import { confirm, notify } from '../../../components/confirm';
 import { markQuotesSeen } from '../../../utils/sellQuoteSeen';
 
 const TEAL = '#035C6C';
@@ -30,10 +32,50 @@ const distanceText = (shop) => {
 };
 
 export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpen = false, onTrack }) {
-  const { order, quotes, shops } = useSellOrder(sellOrderId, { poll: true });
-  const [open, setOpen] = useState(initiallyOpen);
+  const { order, quotes, shops, reload } = useSellOrder(sellOrderId, { poll: true });
+  // Quotes show directly on Sell Device Details (no dropdown, no separate Quote Details page for
+  // the normal actions). Extra info (remarks, shop address) expands per card.
+  const open = true;
   const [tab, setTab] = useState('all');
-  useEffect(() => { if (open && order?.id === sellOrderId) markQuotesSeen(sellOrderId, quotes.length); }, [open, order, quotes.length, sellOrderId]);
+  const [more, setMore] = useState(null); // quote id whose extra info is expanded
+  const [revFor, setRevFor] = useState(null); // quote id with the revision note open
+  const [revNote, setRevNote] = useState('');
+  const [busy, setBusy] = useState(null); // quote id being acted on
+  const lock = useRef(false);
+  useEffect(() => { if (order?.id === sellOrderId) markQuotesSeen(sellOrderId, quotes.length); }, [order, quotes.length, sellOrderId]);
+
+  // Accept / Reject / Request Revision — the same server endpoints as Quote Details, by this quote's id.
+  const act = async (kind, q) => {
+    if (lock.current || orderLocked(order)) return;
+    if (kind === 'accept') {
+      const ok = await confirm({ title: 'Accept this quote?', message: `Sell to ${q.shopName || 'this shop'} for ${money(q.quotationPrice)}? All other quotes will be declined.`, confirmText: 'Accept' });
+      if (!ok) return;
+    } else if (kind === 'reject') {
+      const ok = await confirm({ title: 'Reject this quote?', message: 'The shop is told you declined. Other quotes stay open.', confirmText: 'Reject', destructive: true });
+      if (!ok) return;
+    } else if (!revNote.trim()) {
+      notify('Add a note', 'Tell the shop what price or change you want.', { type: 'info' });
+      return;
+    }
+    lock.current = true;
+    setBusy(q.id);
+    try {
+      if (kind === 'accept') await chooseSellQuotation(sellOrderId, q.id);
+      else if (kind === 'reject') await rejectSellQuotation(sellOrderId, q.id);
+      else await requestSellQuoteRevision(sellOrderId, q.id, revNote.trim());
+      notify(kind === 'accept' ? 'Quote accepted' : kind === 'reject' ? 'Quote rejected' : 'Revision requested', '', { type: 'success' });
+      setRevFor(null);
+      setRevNote('');
+      // Accepted → pick the pickup / visit date & time next (same order page afterwards).
+      if (kind === 'accept') navigation.navigate('SellSchedulePickup', { sellOrderId });
+    } catch (e) {
+      notify('Could not update the quote', e?.message || 'Please try again.', { type: 'error' });
+    } finally {
+      lock.current = false;
+      setBusy(null);
+      reload?.();
+    }
+  };
   if (!quotes?.length) return null;
 
   const best = bestQuoteId(order, quotes);
@@ -44,18 +86,6 @@ export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpe
 
   return (
     <View style={{ marginTop: 8 }}>
-      {/* Show / Hide toggle */}
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: '#E8F5EF', borderWidth: 1, borderColor: '#CFEBDD' }}
-      >
-        <Tag size={15} color={GREEN} fill={GREEN} />
-        <Text style={{ flex: 1, marginLeft: 8, fontSize: rf(13), fontWeight: '800', color: INK }}>View Quotations ({sorted.length})</Text>
-        {open ? <ChevronUp size={17} color={INK} /> : <ChevronDown size={17} color={INK} />}
-      </Pressable>
-
       {open ? (
         <View style={{ marginTop: 6 }}>
           {showTabs ? (
@@ -83,7 +113,7 @@ export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpe
             const finalPrice = accepted ? Number(order?.finalPrice || q.revisedPrice || q.finalPrice || 0) : Number(q.revisedPrice || 0);
             return (
               <View key={q.id} style={{ borderRadius: 12, borderWidth: isBest || accepted ? 1.5 : 1, borderColor: isBest || accepted ? '#9ED3DB' : LINE, backgroundColor: '#FFFFFF', marginBottom: 6, overflow: 'hidden', opacity: ['rejected', 'closed'].includes(st) ? 0.65 : 1 }}>
-                <Pressable onPress={() => navigation.navigate('SellQuoteDetails', { sellOrderId, quotationId: q.id })} accessibilityRole="button" style={{ paddingHorizontal: 8, paddingTop: 7, paddingBottom: 6 }}>
+                <Pressable onPress={() => setMore(more === q.id ? null : q.id)} accessibilityRole="button" accessibilityState={{ expanded: more === q.id }} style={{ paddingHorizontal: 8, paddingTop: 7, paddingBottom: 6 }}>
                   {isBest ? (
                     <View style={{ position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: ORANGE, borderBottomLeftRadius: 10, borderTopRightRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}>
                       <Crown size={10} color={INK} strokeWidth={2.4} />
@@ -120,12 +150,27 @@ export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpe
                     ) : null}
                   </View>
 
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                    {quoteFulfilment(q) === 'SHOP_VISIT' ? <Store size={12} color={TEAL} /> : <Truck size={12} color={TEAL} />}
+                    <Text style={{ marginLeft: 5, fontSize: rf(11.5), fontWeight: '800', color: TEAL }}>{FULFILMENT_LABEL[quoteFulfilment(q)] || 'Fulfilment not set'}</Text>
+                    <View style={{ flex: 1 }} />
+                    <Text style={{ fontSize: rf(11), fontWeight: '700', color: TEAL }}>{more === q.id ? 'Less' : 'More'}</Text>
+                    {more === q.id ? <ChevronUp size={14} color={TEAL} /> : <ChevronDown size={14} color={TEAL} />}
+                  </View>
+                  {more === q.id ? (
+                    <View style={{ marginTop: 6, padding: 8, borderRadius: 9, backgroundColor: '#F7F9FA' }}>
+                      {shop?.address || shop?.addressLine ? <Text style={{ fontSize: rf(11.5), color: INK }}>{`Shop: ${shop.address || shop.addressLine}`}</Text> : null}
+                      {q.note ? <Text style={{ fontSize: rf(11.5), color: INK, marginTop: 3 }}>{`Remarks: ${q.note}`}</Text> : null}
+                      {!q.note && !(shop?.address || shop?.addressLine) ? <Text style={{ fontSize: rf(11.5), color: MUTED }}>No remarks from the shop.</Text> : null}
+                    </View>
+                  ) : null}
+
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 7, paddingTop: 7, borderTopWidth: 1, borderTopColor: '#F1F2F4' }}>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                       {q.createdAt ? (
                         <>
                           <Clock size={11} color={MUTED} />
-                          <Text numberOfLines={1} style={{ marginLeft: 4, fontSize: rf(10.5), color: MUTED }}>Received {ago(q.createdAt)}</Text>
+                          <Text numberOfLines={1} style={{ marginLeft: 4, fontSize: rf(10.5), color: MUTED }}>{`${fmtDateTime(q.createdAt) || ''} · ${ago(q.createdAt)}`}</Text>
                         </>
                       ) : null}
                     </View>
@@ -147,6 +192,37 @@ export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpe
                     })()}
                   </View>
                 </Pressable>
+                {st === 'open' && !orderLocked(order) ? (
+                  <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
+                    {revFor === q.id ? (
+                      <View style={{ borderRadius: 10, borderWidth: 1.2, borderColor: TEAL, padding: 8, marginBottom: 6 }}>
+                        <TextInput value={revNote} onChangeText={setRevNote} placeholder="e.g. Can you offer ₹12,000?" maxLength={300} multiline
+                          style={{ minHeight: 44, fontSize: rf(12.5), color: INK, textAlignVertical: 'top' }} accessibilityLabel="Revision note" />
+                        <Pressable onPress={() => act('revision', q)} disabled={busy === q.id} accessibilityRole="button"
+                          style={{ marginTop: 6, height: 34, borderRadius: 9, backgroundColor: TEAL, alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ fontSize: rf(12.5), fontWeight: '800', color: '#FFFFFF' }}>Send Revision Request</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    <View style={{ flexDirection: 'row' }}>
+                      <Pressable onPress={() => act('accept', q)} disabled={busy === q.id} accessibilityRole="button"
+                        style={{ flex: 1.2, height: 34, borderRadius: 9, backgroundColor: TEAL, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                        {busy === q.id ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Check size={14} color="#FFFFFF" strokeWidth={2.6} />}
+                        <Text style={{ marginLeft: 5, fontSize: rf(12), fontWeight: '800', color: '#FFFFFF' }}>Accept</Text>
+                      </Pressable>
+                      <Pressable onPress={() => { setRevFor(revFor === q.id ? null : q.id); setRevNote(''); }} disabled={busy === q.id || String(q.status).toUpperCase() === 'REVISION_REQUESTED'} accessibilityRole="button"
+                        style={{ flex: 1.3, marginLeft: 6, height: 34, borderRadius: 9, borderWidth: 1.2, borderColor: TEAL, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: String(q.status).toUpperCase() === 'REVISION_REQUESTED' ? 0.5 : 1 }}>
+                        <PencilLine size={13} color={TEAL} />
+                        <Text style={{ marginLeft: 5, fontSize: rf(11.5), fontWeight: '800', color: TEAL }}>{String(q.status).toUpperCase() === 'REVISION_REQUESTED' ? 'Revision Sent' : 'Revision'}</Text>
+                      </Pressable>
+                      <Pressable onPress={() => act('reject', q)} disabled={busy === q.id} accessibilityRole="button"
+                        style={{ flex: 1, marginLeft: 6, height: 34, borderRadius: 9, borderWidth: 1.2, borderColor: '#F5A9A6', backgroundColor: '#FEEBEA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                        <X size={13} color="#F32C26" strokeWidth={2.6} />
+                        <Text style={{ marginLeft: 4, fontSize: rf(11.5), fontWeight: '800', color: '#F32C26' }}>Reject</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
                 {accepted ? (
                   <Pressable
                     onPress={() => (onTrack ? onTrack() : navigation.navigate('SellOrderDetails', { sellOrderId, focus: 'progress' }))}

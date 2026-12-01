@@ -132,7 +132,10 @@ export default function SellSchedulePickupScreen({ navigation, route }) {
   const method = quoteFulfilment(chosen);
   const current = mode || (method ? (method === 'SHOP_VISIT' ? 'visit' : 'pickup') : shop && shop.pickupEnabled === false ? 'visit' : 'pickup');
   const isPickup = current === 'pickup';
-  const slots = serverSlots || slotsFor(shop);
+  // Never offer a past slot: today's slots must start after "now" (also checked on the server).
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const isToday = days[day] && isoDay(days[day]) === isoDay(new Date());
+  const slots = (serverSlots || slotsFor(shop)).filter((label) => !isToday || (toMin(String(label).split('–')[0]) ?? 0) > nowMin);
   const slotIdx = slot != null ? Math.min(slot, slots.length - 1) : Math.max(0, slots.indexOf(saved?.slot));
   const scheduled = fmtPickup(order, saved) || null;
   const scheduledTitle = !order?.pickupDate && saved?.mode === 'visit' ? 'Visit scheduled' : 'Pickup scheduled';

@@ -83,7 +83,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
   // Columns follow the screen width (Partner grid).
   const catCols = tablet ? 6 : 4;
   const catImg = rs(tablet ? 84 : 64);
-  const brandCols = tablet ? 8 : 4;
+  const brandCols = tablet ? 5 : 3; // 3 wide tiles on phones → large brand logos (was 8 : 4)
   const modelCols = tablet ? 5 : 3;
   const optCols = winW >= 900 ? 6 : tablet ? 5 : 3;
   const seriesCols = tablet ? 6 : 4;
@@ -445,7 +445,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                         <GridTile
                           label={b.name}
                           image={resolveDeviceImageSource({ url: b.imageUrl, base64: b.imageBase64 })}
-                          imageSize={rs(44)}
+                          imageSize={rs(84)}
                           imageWidth="100%"
                           compact
                           padH={2}
@@ -458,7 +458,7 @@ export default function DeviceDetailsScreen({ navigation, route }) {
                       <GridTile
                         label={brand?.custom ? brand.name : 'Other'}
                         icon={Plus}
-                        imageSize={rs(35)}
+                        imageSize={rs(48)}
                         compact
                         on={!!brand?.custom}
                         onPress={() => setTypeSheet({

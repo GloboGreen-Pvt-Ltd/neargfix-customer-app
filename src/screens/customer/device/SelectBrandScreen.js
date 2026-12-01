@@ -12,7 +12,7 @@ import { useDeviceCategories, categoryFallbackIcon } from './SelectCategoryScree
 
 const YELLOW_SOFT = '#FFF4D6';
 const RED_SOFT = '#FEEBEA';
-const LOGO_H = 44;
+const LOGO_H = 84; // brand logo image area (was 44)
 
 // Initial-letter tile for brands without a logo (palette tints).
 const BRAND_PALETTES = [
@@ -43,7 +43,7 @@ function BrandTile({ width, name, logo, icon: Icon, selected, onPress, accessibi
       accessibilityState={{ selected: !!selected }}
       className="active:opacity-80"
       style={{
-        width, minHeight: 88, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4,
+        width, minHeight: 132, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4,
         backgroundColor: selected ? DP.mint : '#FFFFFF', borderWidth: selected ? 1.5 : 1, borderColor: selected ? DP.teal : DP.line,
       }}
     >
@@ -113,7 +113,7 @@ export default function SelectBrandScreen({ navigation, route }) {
   const { width } = useWindowDimensions();
 
   // 4 per row on phones, 6 on tablets (content capped at 720).
-  const cols = width >= 600 ? 6 : 4;
+  const cols = width >= 600 ? 5 : 3; // wider tiles → larger brand logos (was 6 : 4)
   const tileW = gridTileW(Math.min(width, 720), cols);
 
   useEffect(() => {

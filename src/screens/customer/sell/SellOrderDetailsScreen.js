@@ -17,7 +17,8 @@ import { sellProgress } from '../../../utils/sellStatus';
 import { resolveSpecCategory } from '../../../utils/deviceSpecs';
 import { imeiApplies } from '../../../utils/imeiPolicy';
 import { goToTab } from '../../../navigation/goToTab';
-import { useSavedPickup, loadSellOrder } from './useSellOrder';
+import { useSavedPickup, loadSellOrder, quoteFulfilment } from './useSellOrder';
+import SellVisitShopCard from './SellVisitShopCard';
 import { FinalPriceCard } from './SellFinalPrice';
 import SellPickupPin from './SellPickupPin';
 import SellQuotesInline from './SellQuotesInline';
@@ -393,6 +394,11 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         {/* Pickup person on the way → the PIN to share at the door (from the server). */}
         <SellPickupPin purchase={order.purchase} />
 
+        {/* Visit Shop: the shop, its exact location, directions and the visit time — all on this page. */}
+        {shop && !prog.sold && !prog.cancelled && quoteFulfilment(shop) === 'SHOP_VISIT' ? (
+          <SellVisitShopCard shop={shopInfo} quote={shop} order={order} saved={savedPickup} navigation={navigation} sellOrderId={id} />
+        ) : null}
+
         {/* Inspection changed the price → the customer accepts / rejects / negotiates it. */}
         <FinalPriceCard sellOrderId={id} purchase={order.purchase} orderStatus={order.status} onDone={() => setReloadKey((k) => k + 1)} onOpen={() => navigation.navigate('SellFinalOffer', { sellOrderId: id })} />
 
@@ -470,7 +476,7 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         <Card style={styles.card}>
           <View style={styles.secHead}>
             <View style={styles.secIcon}><Ionicons name="bicycle-outline" size={16} color={TEAL} /></View>
-            <Text style={styles.secTitle}>Pickup & Buyer Details</Text>
+            <Text style={styles.secTitle}>Customer Address</Text>
           </View>
           {address ? (
             <>
