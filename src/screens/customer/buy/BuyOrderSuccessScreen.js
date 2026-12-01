@@ -99,8 +99,12 @@ export default function BuyOrderSuccessScreen({ navigation, route }) {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: rf(13), fontWeight: '800', color: INK }} numberOfLines={2}>{it.title || 'Product'}</Text>
                   <Text style={{ fontSize: rf(11.5), color: MUTED, marginTop: 2 }} numberOfLines={1}>
-                    {[it.storageLabel, it.color, `Qty ${it.quantity || 1}`].filter(Boolean).join(' · ')}
+                    {[it.orderNumber ? `#${String(it.orderNumber).replace(/^#+/, '')}` : null, it.storageLabel, it.color, `Qty ${it.quantity || 1}`].filter(Boolean).join(' · ')}
                   </Text>
+                  {it.orderId && items.length > 1 ? (
+                    <Text onPress={() => navigation.navigate(route?.params?.fixed ? 'BuyFixedOrder' : 'BuyOrderDetails', { orderId: it.orderId })} accessibilityRole="link"
+                      style={{ fontSize: rf(11.5), fontWeight: '800', color: TEAL, marginTop: 2 }}>Track this order ›</Text>
+                  ) : null}
                 </View>
                 <Text style={{ fontSize: rf(13), fontWeight: '800', color: INK, marginLeft: 8 }}>{inr((Number(it.price) || 0) * (it.quantity || 1))}</Text>
               </View>
@@ -108,8 +112,17 @@ export default function BuyOrderSuccessScreen({ navigation, route }) {
             <View style={{ height: 1, backgroundColor: LINE, marginVertical: 6 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={{ flex: 1, fontSize: rf(13), fontWeight: '700', color: INK }}>Total</Text>
-              <Text style={{ fontSize: rf(16), fontWeight: '900', color: TEAL }}>{inr(o.totalAmount ?? total)}</Text>
+              <Text style={{ fontSize: rf(16), fontWeight: '900', color: TEAL }}>{inr(items.length > 1 ? total : (o.totalAmount ?? total))}</Text>
             </View>
+          </View>
+        ) : null}
+
+        {(route?.params?.failed || []).length ? (
+          <View style={{ borderRadius: 12, borderWidth: 1, borderColor: 'rgba(243,44,38,0.30)', backgroundColor: 'rgba(243,44,38,0.06)', padding: 12 }}>
+            <Text style={{ fontSize: rf(13), fontWeight: '800', color: INK }}>{`Not ordered (${route.params.failed.length})`}</Text>
+            {route.params.failed.map((it, i) => (
+              <Text key={it.id || i} style={{ fontSize: rf(12), color: MUTED, marginTop: 4 }}>{`${it.title || 'Product'} — ${it.message}. Still in your cart; retry from My Cart.`}</Text>
+            ))}
           </View>
         ) : null}
 

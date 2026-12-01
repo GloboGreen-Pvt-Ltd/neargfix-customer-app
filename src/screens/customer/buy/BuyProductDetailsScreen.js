@@ -171,6 +171,7 @@ export default function BuyProductDetailsScreen({ route, navigation }) {
     return out;
   }, [p]);
 
+  const [broken, setBroken] = useState({}); // uri -> failed to load: placeholder instead of a blank frame
   // Auto-scrolling carousel: next photo every 3 s, loops; paused while the
   // screen is unfocused, the app is in background, or full-screen is open.
   const focused = useIsFocused();
@@ -286,7 +287,11 @@ export default function BuyProductDetailsScreen({ route, navigation }) {
                 >
                   {gallery.map((uri, i) => (
                     <Pressable key={uri} onPress={() => setViewer(i)} style={{ width: heroW, height: heroH }} accessibilityRole="imagebutton" accessibilityLabel="View photo full screen">
-                      <Image source={{ uri }} style={styles.heroImage} resizeMode="contain" />
+                      {broken[uri] ? (
+                        <View style={[styles.heroImage, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="image-outline" size={40} color={GREEN_TEXT} /></View>
+                      ) : (
+                        <Image source={{ uri }} style={styles.heroImage} resizeMode="contain" onError={() => setBroken((b) => ({ ...b, [uri]: true }))} />
+                      )}
                     </Pressable>
                   ))}
                 </ScrollView>

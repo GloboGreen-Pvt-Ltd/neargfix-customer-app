@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -192,10 +193,17 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
         }
       }
       const orders = [];
+      const failed = [];
       for (const it of items) {
         const pid = it.product?.id || it.productId;
+        // One idempotency key per product until it succeeds — kept on the device, so a retry after a
+        // network drop or an app restart returns the same order instead of creating a second one.
+        const keyStore = `buyCheckoutKey:${pid}`;
+        try {
         if (!placed.current[pid]) {
-          keys.current[pid] = keys.current[pid] || `${pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+          keys.current[pid] = keys.current[pid] || (await AsyncStorage.getItem(keyStore).catch(() => null))
+            || `${pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+          await AsyncStorage.setItem(keyStore, keys.current[pid]).catch(() => {});
           placed.current[pid] = await placeBuyOrder({
             productId: pid,
             quantity: it.quantity || 1,
@@ -206,11 +214,17 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
             customerPhone: session?.mobile || undefined,
             idempotencyKey: keys.current[pid],
           });
+          AsyncStorage.removeItem(keyStore).catch(() => {});
           if (fromCart && it.id) await removeCartItem(it.id).catch(() => {});
         }
-        orders.push(placed.current[pid]);
+        orders.push({ item: it, order: placed.current[pid] });
+        } catch (err) {
+          // Keep going: every other item is still ordered; this one stays in the cart to retry.
+          failed.push({ item: it, message: err?.message || 'Could not place this item' });
+        }
       }
-      const created = orders[0];
+      if (!orders.length) throw new Error(failed[0]?.message || 'Could not place the order');
+      const created = orders[0].order;
       const notifiedShops = await notifyShopsOfBuyOrder({
         order: created,
         cartItems: items,
@@ -219,9 +233,11 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
           ? ['Fulfilment: Home delivery', `Address: ${address.trim()}`, 'Payment: Cash on delivery']
           : ['Fulfilment: Visit shop & buy', `Preferred visit: ${pickupWhen}`, 'Payment: at the shop'],
       }).catch(() => []);
-      if (fromCart) await clearCart().catch(() => {});
-      const snapshot = items.map((it) => ({
+      if (fromCart && !failed.length) await clearCart().catch(() => {});
+      const snap = (it, order) => ({
         id: it.id || it.product?.id,
+        orderId: order?.id || null,
+        orderNumber: order?.orderNumber || null,
         title: it.product?.title,
         price: priceOf(it),
         quantity: it.quantity || 1,
@@ -229,8 +245,13 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
         storageLabel: it.product?.storageLabel,
         color: it.product?.color,
         shopName: it.product?.shopName,
-      }));
-      navigation.replace('BuyOrderSuccess', { order: created || {}, items: snapshot, total, notifiedShops, fixed: true, celebrate: true });
+      });
+      const snapshot = orders.map(({ item, order }) => snap(item, order));
+      const placedTotal = snapshot.reduce((n, x) => n + (Number(x.price) || 0) * (x.quantity || 1), 0);
+      navigation.replace('BuyOrderSuccess', {
+        order: created || {}, items: snapshot, total: placedTotal, notifiedShops, fixed: true, celebrate: true,
+        failed: failed.map(({ item, message }) => ({ ...snap(item, null), message })),
+      });
     } catch (e) {
       lock.current = false;
       // Re-read price/stock so the screen shows what the server just enforced.
