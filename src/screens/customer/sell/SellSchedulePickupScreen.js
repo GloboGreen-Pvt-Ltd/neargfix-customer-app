@@ -8,6 +8,7 @@ import { Loader, EmptyState } from '../../../components/rnr';
 import { addressLine } from '../../../components/AddressPick';
 import { rf, rlh } from '../../../utils/responsive';
 import { useSellOrder, fmtPickup, SQ, cardShadow, PICKUP_KEY, quoteFulfilment } from './useSellOrder';
+import { getSellScheduleSlots, scheduleSellOrder } from '../../../api/orders';
 
 // Schedule Pickup / Shop Visit — after a quote is accepted: Home Pickup (the
 // sell order's saved address, editable) or a visit to the chosen shop (its
@@ -103,6 +104,18 @@ export default function SellSchedulePickupScreen({ navigation, route }) {
     return () => { off = true; };
   }, [sellOrderId, days]);
 
+  // Server-checked slots for the chosen day (shop hours, closed days, full and past slots removed);
+  // the local list is only the fallback when the server can't answer.
+  const [serverSlots, setServerSlots] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setServerSlots(null);
+    if (!sellOrderId || !days[day]) return undefined;
+    getSellScheduleSlots(sellOrderId, isoDay(days[day]))
+      .then((list) => { if (live && Array.isArray(list)) setServerSlots(list.filter((x) => x?.available).map((x) => `${hm(toMin(x.start))} – ${hm(toMin(x.end))}`)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [sellOrderId, day]); // eslint-disable-line react-hooks/exhaustive-deps
   if (loading) return <Loader label="Loading..." />;
   if (error) {
     return (
@@ -119,7 +132,7 @@ export default function SellSchedulePickupScreen({ navigation, route }) {
   const method = quoteFulfilment(chosen);
   const current = mode || (method ? (method === 'SHOP_VISIT' ? 'visit' : 'pickup') : shop && shop.pickupEnabled === false ? 'visit' : 'pickup');
   const isPickup = current === 'pickup';
-  const slots = slotsFor(shop);
+  const slots = serverSlots || slotsFor(shop);
   const slotIdx = slot != null ? Math.min(slot, slots.length - 1) : Math.max(0, slots.indexOf(saved?.slot));
   const scheduled = fmtPickup(order, saved) || null;
   const scheduledTitle = !order?.pickupDate && saved?.mode === 'visit' ? 'Visit scheduled' : 'Pickup scheduled';
@@ -127,14 +140,20 @@ export default function SellSchedulePickupScreen({ navigation, route }) {
   const onConfirm = async () => {
     const entry = { mode: current, date: isoDay(days[day]), label: dayLabel(days[day]), slot: slots[slotIdx] };
     try {
+      // Saved on the server first (validated: shop hours, closed days, capacity, past times) — the shop
+      // and employee see it; the device copy below is only a cache.
+      const [a, b] = String(entry.slot || '').split('–').map((t) => toMin(t));
+      const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      if (a == null) throw new Error('Pick a time slot');
+      await scheduleSellOrder(sellOrderId, { pickupDate: entry.date, slotStart: hhmm(a), slotEnd: b != null ? hhmm(b) : null });
       const all = JSON.parse((await AsyncStorage.getItem(PICKUP_KEY)) || '{}') || {};
       all[sellOrderId] = entry;
       await AsyncStorage.setItem(PICKUP_KEY, JSON.stringify(all));
       setSaved(entry);
       notify(isPickup ? 'Pickup confirmed' : 'Visit confirmed', `${entry.label}, ${entry.slot}. ${shopName} will call to confirm.`, { preset: 'done' });
       navigation.navigate('SellOrderDetails', { sellOrderId, focus: 'progress' });
-    } catch (_) {
-      notify('Error', 'Could not save your schedule. Please try again.', { preset: 'error', haptic: 'error' });
+    } catch (e) {
+      notify('Error', e?.message || 'Could not save your schedule. Please try again.', { preset: 'error', haptic: 'error' });
     }
   };
 

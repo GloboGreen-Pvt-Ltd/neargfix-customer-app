@@ -7,7 +7,7 @@ import {
 } from 'lucide-react-native';
 import { Loader, EmptyState } from '../../../components/rnr';
 import { confirm, notify } from '../../../components/confirm';
-import { chooseSellQuotation, getSellOrderQuotations } from '../../../api/orders';
+import { chooseSellQuotation, getSellOrderQuotations, rejectSellQuotation } from '../../../api/orders';
 import { rf, rlh } from '../../../utils/responsive';
 import { goToTab } from '../../../navigation/goToTab';
 import { StaticTabBar } from '../../../navigation/CustomTabBar';
@@ -123,7 +123,23 @@ export default function SellBuyerEnquiriesScreen({ navigation, route }) {
       loadListings();
     }
   };
-  const rejectSoon = () => notify('Coming soon', 'Rejecting an offer will be available soon.', { type: 'info' });
+  const reject = async (q) => {
+    if (lock.current || orderLocked(order)) return;
+    const ok = await confirm({ title: 'Reject this offer?', message: `${q.shopName || 'The shop'} is told you declined. Other offers stay open.`, confirmText: 'Reject', destructive: true });
+    if (!ok) return;
+    lock.current = true;
+    setBusy(q.id);
+    try {
+      await rejectSellQuotation(selectedId, q.id);
+      notify('Offer rejected', `${q.shopName || 'The shop'} has been told.`, { type: 'success' });
+    } catch (e) {
+      notify('Could not reject', e?.message || 'Please try again.', { type: 'error' });
+    } finally {
+      lock.current = false;
+      setBusy(null);
+      reload();
+    }
+  };
 
   if (listings === null) return <Loader label="Loading enquiries..." />;
 
@@ -179,7 +195,7 @@ export default function SellBuyerEnquiriesScreen({ navigation, route }) {
               {busy === q.id ? <ActivityIndicator color="#FFFFFF" /> : <Check size={18} color="#FFFFFF" strokeWidth={2.8} />}
               <Text style={{ marginLeft: 8, fontSize: rf(14.5), fontWeight: '800', color: '#FFFFFF' }}>Approve</Text>
             </Pressable>
-            <ActionBtn Icon={X} label="Reject" tone={SQ.red} bg={SQ.redSoft} onPress={rejectSoon} disabled={false} />
+            <ActionBtn Icon={X} label="Reject" tone={SQ.red} bg={SQ.redSoft} onPress={() => reject(q)} disabled={!!busy} />
           </View>
         ) : st === 'accepted' ? (
           <Pressable onPress={() => navigation.navigate(next.route, { sellOrderId: selectedId })} accessibilityRole="button" style={{ marginTop: 12, height: 48, borderRadius: 14, backgroundColor: SQ.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }}>
