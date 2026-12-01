@@ -138,7 +138,7 @@ export default function DeliveryInvoiceReportScreen({ navigation, route }) {
     try {
       const [t, inv, s] = await Promise.all([
         ticketApi.get(customerView ? `/tickets/customer/${ticketId}` : `/tickets/${ticketId}`).catch(() => null),
-        ticketApi.get(`/tickets/${ticketId}/invoice`).catch(() => null),
+        ticketApi.get(customerView ? `/tickets/customer/${ticketId}/invoice` : `/tickets/${ticketId}/invoice`).catch(() => null),
         customerView ? Promise.resolve(null) : getSession().catch(() => null),
       ]);
       setTicket(t || {});

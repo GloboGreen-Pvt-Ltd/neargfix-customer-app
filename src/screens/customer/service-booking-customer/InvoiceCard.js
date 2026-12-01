@@ -36,7 +36,7 @@ export default function InvoiceCard({ ticket, booking, items, total, navigation 
   useEffect(() => {
     let live = true;
     if (!ticketKey || !done) { setInvoice(null); return undefined; }
-    ticketApi.get(`/tickets/${ticketKey}/invoice`).then((inv) => { if (live) setInvoice(inv?.invoiceNo || inv?.id ? inv : null); }).catch(() => { if (live) setInvoice(null); });
+    ticketApi.get(`/tickets/customer/${ticketKey}/invoice`).then((inv) => { if (live) setInvoice(inv?.invoiceNo || inv?.id ? inv : null); }).catch(() => { if (live) setInvoice(null); });
     return () => { live = false; };
   }, [ticketKey, done]);
   const ready = done && !!invoice;
