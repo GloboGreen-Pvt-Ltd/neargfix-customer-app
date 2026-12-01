@@ -23,6 +23,7 @@ import SellPickupPin from './SellPickupPin';
 import SellQuotesInline from './SellQuotesInline';
 import SellOrderProgress from './SellOrderProgress';
 import SellPayoutConfirm from './SellPayoutConfirm';
+import { DeviceConditionSummary, normalizeCondition } from '../../../components/deviceCondition';
 
 const TEAL = '#035C6C';
 const GREEN = TEAL; // brand palette only: success reads in the brand teal
@@ -513,47 +514,8 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         {/* Inspection summary — the customer's own evaluation, collapsible. */}
         {inspectionCount ? (
           <Section icon="clipboard-outline" title="Inspection Summary" chip={`${inspectionCount} item${inspectionCount === 1 ? '' : 's'}`} open={open.inspection} onToggle={() => toggle('inspection')}>
-            {(order.screeningAnswers || []).length ? (
-              <>
-                <Text style={styles.subHeading}>Screening</Text>
-                {order.screeningAnswers.map((a, i) => (
-                  <View key={i} style={styles.itemRow}><Check /><Text style={styles.itemText}>{[a.question, a.answer].filter(Boolean).join(' — ')}</Text></View>
-                ))}
-              </>
-            ) : null}
-            {(order.conditions || []).length ? (
-              <>
-                <Text style={styles.subHeading}>Condition</Text>
-                {order.conditions.map((c, i) => (
-                  <View key={i} style={styles.itemRow}><Check /><Text style={styles.itemText}>{[c.groupName, c.optionLabel].filter(Boolean).join(' — ')}</Text></View>
-                ))}
-              </>
-            ) : null}
-            {(order.issues || []).length ? (
-              <>
-                <Text style={styles.subHeading}>Functional issues</Text>
-                {order.issues.map((it, i) => (
-                  <View key={i} style={styles.itemRow}>
-                    <Ionicons name="alert-circle-outline" size={15} color={GOLD} style={{ marginTop: 1 }} />
-                    <Text style={styles.itemText}>{it.label || it.issueName || it.name || humanize(it.issueCode) || 'Issue'}</Text>
-                  </View>
-                ))}
-              </>
-            ) : null}
-            {(order.accessories || []).length ? (
-              <>
-                <Text style={styles.subHeading}>Accessories</Text>
-                {order.accessories.map((a, i) => (
-                  <View key={i} style={styles.itemRow}><Check /><Text style={styles.itemText}>{a.label || humanize(a.accessoryCode)}</Text></View>
-                ))}
-              </>
-            ) : null}
-            {warrantyLabel ? (
-              <>
-                <Text style={styles.subHeading}>Warranty</Text>
-                <View style={styles.itemRow}><Check /><Text style={styles.itemText}>{warrantyLabel}</Text></View>
-              </>
-            ) : null}
+            {/* Same cards / pictures as the Device Condition page (shared deviceCondition module). */}
+            <DeviceConditionSummary data={normalizeCondition({ ...order, warrantyLabel })} device={order} />
           </Section>
         ) : null}
 
