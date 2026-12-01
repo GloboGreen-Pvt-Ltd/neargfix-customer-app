@@ -23,7 +23,7 @@ import SellPickupPin from './SellPickupPin';
 import SellQuotesInline from './SellQuotesInline';
 import SellOrderProgress from './SellOrderProgress';
 import SellPayoutConfirm from './SellPayoutConfirm';
-import { DeviceConditionSummary, normalizeCondition } from '../../../components/deviceCondition';
+import { DeviceConditionSummary, deviceInfoRows, normalizeCondition } from '../../../components/deviceCondition';
 
 const TEAL = '#035C6C';
 const GREEN = TEAL; // brand palette only: success reads in the brand teal
@@ -515,7 +515,7 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         {inspectionCount ? (
           <Section icon="clipboard-outline" title="Inspection Summary" chip={`${inspectionCount} item${inspectionCount === 1 ? '' : 's'}`} open={open.inspection} onToggle={() => toggle('inspection')}>
             {/* Same cards / pictures as the Device Condition page (shared deviceCondition module). */}
-            <DeviceConditionSummary data={normalizeCondition({ ...order, warrantyLabel })} device={order} />
+            <DeviceConditionSummary data={normalizeCondition({ ...order, warrantyLabel })} device={order} deviceInfo={deviceInfoRows({ ...order, ...(meta || {}), modelName: order.modelName })} />
           </Section>
         ) : null}
 
