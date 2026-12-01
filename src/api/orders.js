@@ -142,8 +142,8 @@ export async function updateSellOrder(id, payload) {
 export async function getSellScheduleSlots(id, date) {
   return await orderApi.get(`/sell-orders/${id}/schedule/slots`, { query: { date } });
 }
-export async function scheduleSellOrder(id, { pickupDate, slotStart, slotEnd }) {
-  return await orderApi.post(`/sell-orders/${id}/schedule`, { body: { pickupDate, slotStart, slotEnd } });
+export async function scheduleSellOrder(id, { pickupDate, slotStart, slotEnd, fulfilment, addressId }) {
+  return await orderApi.post(`/sell-orders/${id}/schedule`, { body: { pickupDate, slotStart, slotEnd, fulfilment, addressId } });
 }
 export async function cancelSellOrder(id) {
   return await orderApi.post(`/sell-orders/${id}/cancel`);

@@ -19,6 +19,10 @@ import { imeiApplies } from '../../../utils/imeiPolicy';
 import { goToTab } from '../../../navigation/goToTab';
 import { useSavedPickup, loadSellOrder, quoteFulfilment } from './useSellOrder';
 import SellVisitShopCard from './SellVisitShopCard';
+import SellScheduleCard from './SellScheduleCard';
+
+// Before the pickup journey starts the customer can (re)schedule here (same set as the server).
+const SCHEDULABLE = new Set(['SELL_CONFIRMED', 'PICKUP_SCHEDULED', 'PICKUP_ASSIGNED']);
 import { FinalPriceCard } from './SellFinalPrice';
 import SellPickupPin from './SellPickupPin';
 import SellQuotesInline from './SellQuotesInline';
@@ -376,7 +380,7 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
             </View>
           ) : null}
           {/* Quotations — expand on this page (no separate screen). */}
-          {prog.quotes.length && !prog.cancelled ? <SellQuotesInline sellOrderId={id} navigation={navigation} initiallyOpen={false} onTrack={() => mainScroll.current?.scrollTo({ y: Math.max(0, progressY.current - 8), animated: true })} /> : null}
+          {prog.quotes.length && !prog.cancelled ? <SellQuotesInline sellOrderId={id} navigation={navigation} initiallyOpen={false} onAccepted={() => setReloadKey((k) => k + 1)} onTrack={() => mainScroll.current?.scrollTo({ y: Math.max(0, progressY.current - 8), animated: true })} /> : null}
           {prog.editable ? (
             <View style={{ flexDirection: 'row', marginTop: 10 }}>
               <TouchableOpacity activeOpacity={0.85} onPress={onEdit} disabled={cancelling} style={[styles.smallBtn, { marginRight: 5, borderColor: TEAL }]} accessibilityRole="button">
@@ -397,6 +401,27 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         {/* Visit Shop: the shop, its exact location, directions and the visit time — all on this page. */}
         {shop && !prog.sold && !prog.cancelled && quoteFulfilment(shop) === 'SHOP_VISIT' ? (
           <SellVisitShopCard shop={shopInfo} quote={shop} order={order} saved={savedPickup} navigation={navigation} sellOrderId={id} />
+        ) : null}
+
+        {/* Pickup / visit date & time — chosen right here (no separate Schedule page), saved on the server. */}
+        {shop && order?.shopId && !prog.sold && !prog.cancelled && SCHEDULABLE.has(String(order.status || '').toUpperCase()) ? (
+          <SellScheduleCard
+            sellOrderId={id}
+            order={order}
+            method={quoteFulfilment(shop) || 'PICKUP'}
+            shopName={shop?.shopName || shopInfo?.name}
+            shop={shopInfo}
+            address={address}
+            navigation={navigation}
+            onSaved={() => setReloadKey((k) => k + 1)}
+            onLayout={(e) => {
+              if (route.params?.focus === 'schedule' && !focused.current) {
+                focused.current = true;
+                const y = e.nativeEvent.layout.y;
+                setTimeout(() => mainScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), 150);
+              }
+            }}
+          />
         ) : null}
 
         {/* Inspection changed the price → the customer accepts / rejects / negotiates it. */}

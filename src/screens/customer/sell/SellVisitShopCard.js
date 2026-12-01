@@ -83,14 +83,13 @@ export default function SellVisitShopCard({ shop, quote, order, saved, navigatio
         <Text style={{ marginLeft: 8, fontSize: rf(13.5), fontWeight: '800', color: '#FFFFFF' }}>Get Directions</Text>
       </Pressable>
 
-      {/* The one action for this stage: choose / change the visit time (server-checked slots). */}
-      <Pressable onPress={() => navigation.navigate('SellSchedulePickup', { sellOrderId })} accessibilityRole="button"
-        style={{ marginTop: 8, minHeight: 42, borderRadius: 12, borderWidth: 1.5, borderColor: TEAL, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
-        <Calendar size={16} color={TEAL} />
-        <Text style={{ marginLeft: 8, fontSize: rf(13), fontWeight: '800', color: TEAL }}>
-          {scheduled ? `Visit: ${scheduled} · Change` : 'Select Visit Date & Time'}
-        </Text>
-      </Pressable>
+      {/* The visit date & time is chosen in the scheduling card below this one (same page). */}
+      {scheduled ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+          <Calendar size={15} color={TEAL} />
+          <Text style={{ marginLeft: 6, fontSize: rf(12.5), fontWeight: '700', color: INK }}>{`Visit: ${scheduled}`}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }

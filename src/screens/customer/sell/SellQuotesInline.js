@@ -31,7 +31,7 @@ const distanceText = (shop) => {
   return Number.isFinite(d) && d > 0 ? `${d.toFixed(1)} km` : null;
 };
 
-export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpen = false, onTrack }) {
+export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpen = false, onTrack, onAccepted }) {
   const { order, quotes, shops, reload } = useSellOrder(sellOrderId, { poll: true });
   // Quotes show directly on Sell Device Details (no dropdown, no separate Quote Details page for
   // the normal actions). Extra info (remarks, shop address) expands per card.
@@ -66,8 +66,8 @@ export default function SellQuotesInline({ sellOrderId, navigation, initiallyOpe
       notify(kind === 'accept' ? 'Quote accepted' : kind === 'reject' ? 'Quote rejected' : 'Revision requested', '', { type: 'success' });
       setRevFor(null);
       setRevNote('');
-      // Accepted → pick the pickup / visit date & time next (same order page afterwards).
-      if (kind === 'accept') navigation.navigate('SellSchedulePickup', { sellOrderId });
+      // Accepted → the pickup / visit scheduling card appears on this same page (no separate screen).
+      if (kind === 'accept') onAccepted?.();
     } catch (e) {
       notify('Could not update the quote', e?.message || 'Please try again.', { type: 'error' });
     } finally {
