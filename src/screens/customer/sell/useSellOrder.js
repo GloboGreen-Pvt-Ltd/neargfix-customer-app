@@ -100,6 +100,7 @@ export function quoteState(order, q) {
   const st = up(q?.status);
   if ((order?.shopId && q?.shopId === order.shopId) || st === 'ACCEPTED') return 'accepted';
   if (st === 'REJECTED') return 'rejected';
+  if (st === 'SUPERSEDED' || st === 'WITHDRAWN' || st === 'EXPIRED') return 'closed'; // replaced by the shop's revised quote
   return orderLocked(order) ? 'closed' : 'open';
 }
 /** The highest open / accepted offer — the "Best Offer". */

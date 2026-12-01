@@ -106,6 +106,14 @@ export async function getSellOrderQuotations(id) {
 export async function chooseSellQuotation(id, quotationId) {
   return await orderApi.post(`/sell-orders/${id}/choose-quotation`, { body: { quotationId } });
 }
+/** Decline one shop's quote (others stay open). */
+export async function rejectSellQuotation(id, quotationId, note) {
+  return await orderApi.post(`/sell-orders/${id}/quotations/${quotationId}/reject`, { body: { note: note || null } });
+}
+/** Ask the shop to revise its quote; its next quote replaces this one. */
+export async function requestSellQuoteRevision(id, quotationId, note) {
+  return await orderApi.post(`/sell-orders/${id}/quotations/${quotationId}/request-revision`, { body: { note } });
+}
 // Partner purchase workflow: pickup / inspection / revision / payout view, and
 // the customer confirming the shop's payout (PAYMENT_PENDING → PAID).
 export async function getSellPurchase(id) {

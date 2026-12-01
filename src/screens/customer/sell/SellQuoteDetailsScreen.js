@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPin, Clock, Truck, Store, Phone, Calendar, BadgeCheck, Check, PencilLine, X, FileText, Tag, Navigation, Info } from 'lucide-react-native';
 import { Loader, EmptyState } from '../../../components/rnr';
 import { confirm, notify } from '../../../components/confirm';
-import { chooseSellQuotation } from '../../../api/orders';
+import { chooseSellQuotation, rejectSellQuotation, requestSellQuoteRevision } from '../../../api/orders';
 import { rf, rlh } from '../../../utils/responsive';
 import { useSellOrder, money, km, quoteState, orderLocked, fmtDateTime, SQ, cardShadow, useSavedPickup, quoteFulfilment, FULFILMENT_LABEL, handoverAction, mapsUrl } from './useSellOrder';
 
@@ -87,7 +87,32 @@ export default function SellQuoteDetailsScreen({ navigation, route }) {
     }
   };
 
-  const soon = () => notify('Coming soon', 'Requesting a revision or rejecting a quote will be available soon.', { type: 'info' });
+  // Reject / Request Revision — server-checked (one action per quote, retries are safe).
+  const [revOpen, setRevOpen] = useState(false);
+  const [revNote, setRevNote] = useState('');
+  const act = async (kind) => {
+    if (lock.current || !q) return;
+    if (kind === 'reject') {
+      const ok = await confirm({ title: 'Reject this quote?', message: 'The shop is told you declined. Other quotes stay open.', confirmText: 'Reject', destructive: true });
+      if (!ok) return;
+    } else if (!revNote.trim()) { notify('Add a note', 'Tell the shop what price or change you want.', { type: 'info' }); return; }
+    lock.current = true;
+    setBusy(true);
+    try {
+      if (kind === 'reject') await rejectSellQuotation(sellOrderId, q.id);
+      else await requestSellQuoteRevision(sellOrderId, q.id, revNote.trim());
+      notify(kind === 'reject' ? 'Quote rejected' : 'Revision requested', kind === 'reject' ? 'The shop has been told.' : 'The shop will send a revised quote.', { type: 'success' });
+      setRevOpen(false);
+      setRevNote('');
+    } catch (e) {
+      notify('Could not update the quote', e?.message || 'Please try again.', { type: 'error' });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      reload();
+    }
+  };
+  const revisionAsked = String(q?.status || '').toUpperCase() === 'REVISION_REQUESTED';
 
   return (
     <View style={{ flex: 1, backgroundColor: SQ.page }}>
@@ -201,11 +226,22 @@ export default function SellQuoteDetailsScreen({ navigation, route }) {
             </Pressable>
             {canAccept ? (
               <>
-                <Pressable onPress={soon} accessibilityRole="button" accessibilityHint="Coming soon" style={{ height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: SQ.primary, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', opacity: 0.55 }}>
-                  <PencilLine size={18} color={SQ.primary} />
-                  <Text style={{ marginLeft: 10, fontSize: rf(14.5), fontWeight: '800', color: SQ.primary }}>Request Revision</Text>
-                </Pressable>
-                <Pressable onPress={soon} accessibilityRole="button" accessibilityHint="Coming soon" style={{ height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: '#F5A9A6', backgroundColor: SQ.redSoft, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', opacity: 0.55 }}>
+                {revOpen ? (
+                  <View style={{ borderRadius: 16, borderWidth: 1.5, borderColor: SQ.primary, backgroundColor: '#FFFFFF', padding: 10 }}>
+                    <TextInput value={revNote} onChangeText={setRevNote} placeholder="e.g. Can you offer ₹12,000?" maxLength={300} multiline
+                      style={{ minHeight: 60, fontSize: rf(14), color: '#111111', textAlignVertical: 'top' }} accessibilityLabel="Revision note" />
+                    <Pressable onPress={() => act('revision')} disabled={busy} accessibilityRole="button"
+                      style={{ marginTop: 8, height: 44, borderRadius: 12, backgroundColor: SQ.primary, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: rf(14.5), fontWeight: '800', color: '#FFFFFF' }}>Send Revision Request</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable onPress={() => (revisionAsked ? null : setRevOpen(true))} disabled={busy || revisionAsked} accessibilityRole="button" style={{ height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: SQ.primary, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', opacity: revisionAsked ? 0.55 : 1 }}>
+                    <PencilLine size={18} color={SQ.primary} />
+                    <Text style={{ marginLeft: 10, fontSize: rf(14.5), fontWeight: '800', color: SQ.primary }}>{revisionAsked ? 'Revision Requested' : 'Request Revision'}</Text>
+                  </Pressable>
+                )}
+                <Pressable onPress={() => act('reject')} disabled={busy} accessibilityRole="button" style={{ height: 50, borderRadius: 16, borderWidth: 1.5, borderColor: '#F5A9A6', backgroundColor: SQ.redSoft, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }}>
                   <X size={18} color={SQ.red} strokeWidth={2.6} />
                   <Text style={{ marginLeft: 10, fontSize: rf(14.5), fontWeight: '800', color: SQ.red }}>Reject Quote</Text>
                 </Pressable>
