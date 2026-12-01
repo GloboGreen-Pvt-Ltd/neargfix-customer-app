@@ -393,6 +393,47 @@ export default function SellOrderDetailsScreen({ navigation, route }) {
         {/* Pickup person on the way → the PIN to share at the door (from the server). */}
         <SellPickupPin purchase={order.purchase} />
 
+        {/* Sold: the sale is complete once paid and the device is collected — the shop
+            handover is internal and never shown as pending for the customer. */}
+        {prog.sold ? (
+          <View style={[styles.headCard, { marginTop: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="checkmark-circle" size={22} color={GREEN} />
+              <Text style={{ flex: 1, marginLeft: 8, fontSize: rf(15), fontWeight: '800', color: '#111111' }}>Device Sold Successfully</Text>
+              <View style={[styles.pill, { backgroundColor: 'rgba(3,92,108,0.10)' }]}><Text style={[styles.pillText, { color: TEAL }]}>COMPLETED</Text></View>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+              {images.front ? <Image source={{ uri: images.front }} style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: '#F3F4F6', marginRight: 10 }} resizeMode="cover" /> : null}
+              <View style={{ flex: 1 }}>
+                <KV k="Order ID" v={sellNo} />
+                <KV k="Device" v={order.modelName || null} />
+              </View>
+            </View>
+            <KV k="Amount received" v={(payment.amount ?? price.final) != null ? inr(payment.amount ?? price.final) : null} strong />
+            <KV k="Payment" v={[payment.method ? humanize(payment.method) : null, payment.reference].filter(Boolean).join(' · ') || null} />
+            <KV k="Shop" v={shop?.shopName || null} />
+            <KV k="Collected on" v={when(order.purchase?.completedAt || order.completedAt || payment.paidAt)} />
+            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" style={[styles.smallBtn, { marginRight: 5, borderColor: TEAL }]}
+                onPress={() => Share.share({ message: [
+                  'NearGFix — Device Sale Receipt', `Order: ${sellNo}`, order.modelName ? `Device: ${order.modelName}` : null,
+                  (payment.amount ?? price.final) != null ? `Amount: ${inr(payment.amount ?? price.final)}` : null,
+                  payment.method ? `Payment: ${humanize(payment.method)}${payment.reference ? ` (${payment.reference})` : ''}` : null,
+                  shop?.shopName ? `Shop: ${shop.shopName}` : null,
+                  when(order.purchase?.completedAt || order.completedAt || payment.paidAt) ? `Collected: ${when(order.purchase?.completedAt || order.completedAt || payment.paidAt)}` : null,
+                  'Status: Completed',
+                ].filter(Boolean).join('\n') }).catch(() => {})}>
+                <Ionicons name="share-social-outline" size={16} color={TEAL} />
+                <Text style={[styles.smallBtnText, { color: TEAL }]}>Share Receipt</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" style={[styles.smallBtn, { marginLeft: 5, borderColor: TEAL }]} onPress={() => goToTab(navigation, 'Sell')}>
+                <Ionicons name="home-outline" size={16} color={TEAL} />
+                <Text style={[styles.smallBtnText, { color: TEAL }]}>Sell Home</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
         {/* Inspection changed the price → the customer accepts / rejects / negotiates it. */}
         <FinalPriceCard sellOrderId={id} purchase={order.purchase} orderStatus={order.status} onDone={() => setReloadKey((k) => k + 1)} onOpen={() => navigation.navigate('SellFinalOffer', { sellOrderId: id })} />
 
