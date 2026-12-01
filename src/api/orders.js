@@ -138,6 +138,10 @@ export async function negotiateSellRevision(id, { amount, note }) {
 export async function updateSellOrder(id, payload) {
   return await orderApi.put(`/sell-orders/${id}`, { body: payload });
 }
+/** Bookable slots for a day from the server (shop hours, closed days, capacity, past times). */
+export async function getSellScheduleSlots(id, date) {
+  return await orderApi.get(`/sell-orders/${id}/schedule/slots`, { query: { date } });
+}
 export async function scheduleSellOrder(id, { pickupDate, slotStart, slotEnd }) {
   return await orderApi.post(`/sell-orders/${id}/schedule`, { body: { pickupDate, slotStart, slotEnd } });
 }
