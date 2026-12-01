@@ -194,6 +194,12 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
       }
       const orders = [];
       const failed = [];
+      // One checkout group for the whole cart (kept until every item is placed) — the server stores it on
+      // each order so the orders of one checkout can be grouped / tracked together.
+      const groupStore = 'buyCheckoutGroup';
+      const group = (await AsyncStorage.getItem(groupStore).catch(() => null)) || `cg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      await AsyncStorage.setItem(groupStore, group).catch(() => {});
+      const addrSel = home && addrId ? saved.find((x) => x.id === addrId) : null;
       for (const it of items) {
         const pid = it.product?.id || it.productId;
         // One idempotency key per product until it succeeds — kept on the device, so a retry after a
@@ -213,6 +219,13 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
             deliveryAddress: home ? address.trim() : undefined,
             customerPhone: session?.mobile || undefined,
             idempotencyKey: keys.current[pid],
+            checkoutGroup: group,
+            // Visit Shop: the chosen day / slot is stored on the order (server-validated).
+            visitDate: home ? undefined : days[day].toISOString().slice(0, 10),
+            visitSlot: home ? undefined : SLOTS[slot],
+            // Home delivery: the saved address's location for the server's 20 km check.
+            deliveryLat: addrSel?.latitude ?? addrSel?.lat ?? undefined,
+            deliveryLng: addrSel?.longitude ?? addrSel?.lng ?? undefined,
           });
           AsyncStorage.removeItem(keyStore).catch(() => {});
           if (fromCart && it.id) await removeCartItem(it.id).catch(() => {});
@@ -233,6 +246,7 @@ export default function BuyPlaceOrderScreen({ navigation, route }) {
           ? ['Fulfilment: Home delivery', `Address: ${address.trim()}`, 'Payment: Cash on delivery']
           : ['Fulfilment: Visit shop & buy', `Preferred visit: ${pickupWhen}`, 'Payment: at the shop'],
       }).catch(() => []);
+      if (!failed.length) AsyncStorage.removeItem(groupStore).catch(() => {});
       if (fromCart && !failed.length) await clearCart().catch(() => {});
       const snap = (it, order) => ({
         id: it.id || it.product?.id,
